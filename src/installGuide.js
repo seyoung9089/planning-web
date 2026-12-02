@@ -35,3 +35,30 @@ dialog.querySelector('.copy').addEventListener('click', async (e) => {
 export function openInstallGuide() {
   dialog.showModal();
 }
+
+// 「새 버전이 있어요」 띠를 누르면 뜨는 짧은 업데이트 안내: 주소 붙여넣기 → 개발자 모드 → 업데이트, 딱 3단계
+const updateDialog = document.createElement('dialog');
+updateDialog.className = 'install-dialog update-dialog';
+updateDialog.innerHTML = `
+  <h2>새 버전 받기</h2>
+  <ol>
+    <li>주소창에 <code>chrome://extensions</code> 붙여넣기
+      <button type="button" class="copy">주소 복사</button></li>
+    <li>오른쪽 위 <b>개발자 모드</b> 켜기</li>
+    <li>왼쪽 위 <b>업데이트</b> 누르기</li>
+  </ol>
+  <form method="dialog"><button class="primary">닫기</button></form>`;
+document.body.append(updateDialog);
+
+updateDialog.querySelector('.copy').addEventListener('click', async (e) => {
+  try {
+    await navigator.clipboard.writeText('chrome://extensions');
+    e.target.textContent = '복사됨 ✓';
+  } catch {
+    e.target.textContent = '직접 입력해 주세요';
+  }
+});
+
+export function openUpdateGuide() {
+  updateDialog.showModal();
+}
