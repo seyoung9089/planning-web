@@ -121,23 +121,23 @@ button.ghost:hover { color: var(--text); }
 .ev-add input::placeholder { color: var(--faint); font-weight: 400; }
 .ev-add .ev-time.invalid { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
 .ev-when { display: flex; align-items: center; gap: 6px; }
-.ev-when .ev-time { width: 74px; font-variant-numeric: tabular-nums; text-align: center; }
+.ev-when .ev-time { width: 68px; min-width: 0; font-variant-numeric: tabular-nums; text-align: center; }
 .ev-when .dash { color: var(--muted); }
 .ev-allday { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .ev-add.all-day .ev-time, .ev-add.all-day .dash { visibility: hidden; }
 .ev-add.all-day .ev-periods { opacity: 0.4; }
-/* 교시: 두 줄로 나란히, 이미 일정이 있으면 그 이름을 작게 (막지 않음) */
-.ev-periods { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
-.ev-periods button { width: 100%; display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'name time' 'busy busy';
-  column-gap: 6px; align-items: baseline; padding: 4px 7px; border: 1px solid var(--border); border-radius: 2px; background: var(--bg); text-align: left; font-size: 12.5px; }
-.ev-periods button:hover { border-color: var(--text); background: var(--bg); }
-.ev-periods .p-name { grid-area: name; font-weight: 600; color: var(--text); }
-.ev-periods .p-time { grid-area: time; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; text-align: right; }
-.ev-periods .p-busy { grid-area: busy; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ev-periods .p-busy:empty { display: none; }
+/* 교시: 한 줄에 하나씩 세로 목록 (교시 · 시간 · 이미 있는 일정), 이미 일정이 있어도 막지 않음 */
+.ev-periods { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; }
+.ev-periods li + li { border-top: 1px solid var(--border); }
+.ev-periods button { width: 100%; display: grid; grid-template-columns: 70px 82px minmax(0, 1fr); align-items: center;
+  padding: 5px 10px; border: none; border-radius: 0; background: var(--bg); text-align: left; font-size: 13px; white-space: nowrap; }
+.ev-periods button:hover { background: var(--hover); }
+.ev-periods .p-name { font-weight: 600; color: var(--text); }
+.ev-periods .p-time { font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.ev-periods .p-busy { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .ev-periods button.busy { background: var(--surface); }
 .ev-periods button.busy .p-busy::before { content: '● '; color: var(--faint); }
-.ev-periods button.selected, .ev-periods button.selected:hover { background: var(--primary); border-color: var(--primary); }
+.ev-periods button.selected, .ev-periods button.selected:hover { background: var(--primary); }
 .ev-periods button.selected span, .ev-periods button.selected .p-busy::before { color: var(--primary-text); }
 .ev-hint { margin: 0; font-size: 11.5px; color: var(--faint); }
 .ev-msg { margin: 0; font-size: 12.5px; color: var(--danger); }
