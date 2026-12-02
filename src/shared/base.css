@@ -180,6 +180,7 @@ button.icon:hover { color: var(--danger); }
 .period-picker .row .time { font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .period-picker .row .what { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .period-picker .row:disabled { background: var(--surface); cursor: not-allowed; }
+.period-picker .row.busy:not(.selected) { background: var(--surface); }
 .period-picker .row:disabled .name, .period-picker .row:disabled .time { color: var(--faint); }
 /* 지난 교시: 글자칸은 비우고 교시와 시간에 취소선 */
 .period-picker .row.past { background: var(--bg); }

@@ -8,8 +8,9 @@ import { renderAuthForm, createTodoList, attachDuePopup } from '../src/shared/ui
 import { parseQuick, parseNote } from '../src/shared/quickParse.js';
 import { previewOf, EMPTY_HINT } from '../src/shared/preview.js';
 import { createNotePad } from './notepad.js';
+import { createEventAdder } from './eventAdder.js';
 import { findGaps } from '../src/shared/freeTime.js';
-import { toDateKey, addDays } from '../src/shared/dates.js';
+import { toDateKey, addDays, fromKeys } from '../src/shared/dates.js';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const app = document.getElementById('app');
@@ -40,8 +41,16 @@ function renderPanel() {
     </form>
     <section class="memo" id="memo"></section>
     <section id="diary"></section>
-    <section>
-      <h2>오늘 일정</h2>
+    <section class="day">
+      <div class="day-head">
+        <button type="button" class="day-nav" data-move="-1" aria-label="이전 날" title="이전 날">‹</button>
+        <h2 class="day-title"></h2>
+        <button type="button" class="day-nav" data-move="1" aria-label="다음 날" title="다음 날">›</button>
+        <span class="day-spacer"></span>
+        <button type="button" class="day-today" hidden>오늘</button>
+        <button type="button" class="day-add" aria-expanded="false">+ 일정</button>
+      </div>
+      <div class="ev-add-wrap" hidden></div>
       <ul class="events"></ul>
     </section>
     <section>
@@ -52,7 +61,64 @@ function renderPanel() {
   const form = app.querySelector('.quick');
   const preview = app.querySelector('.preview');
   const eventList = app.querySelector('.events');
-  let todayEvents = [];
+  const dayTitle = app.querySelector('.day-title');
+  const todayButton = app.querySelector('.day-today');
+  const addButton = app.querySelector('.day-add');
+  let todayEvents = []; // 지금 보고 있는 날의 일정
+  let viewKey = toDateKey(new Date()); // 지금 보고 있는 날 (‹ › 로 하루씩 넘깁니다)
+
+  const adderWrap = app.querySelector('.ev-add-wrap');
+  const adder = createEventAdder(adderWrap, {
+    onSaved: () => {
+      refreshEvents();
+      notifyBackground();
+      syncAddButton();
+    },
+  });
+  function syncAddButton() {
+    addButton.setAttribute('aria-expanded', String(adder.isOpen));
+    addButton.classList.toggle('on', adder.isOpen);
+  }
+  addButton.addEventListener('click', () => {
+    adder.toggle();
+    syncAddButton();
+  });
+  adderWrap.addEventListener('click', (e) => {
+    if (e.target.closest('[data-action="cancel"]')) syncAddButton();
+  });
+  adderWrap.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') requestAnimationFrame(syncAddButton);
+  });
+
+  // 「오늘 일정」 / 「내일 일정」 / 「12월 4일 (금)」
+  function renderDayTitle() {
+    const todayKey = toDateKey(new Date());
+    const day = fromKeys(viewKey);
+    const diff = Math.round((day - fromKeys(todayKey)) / 86400000);
+    const date = `${day.getMonth() + 1}월 ${day.getDate()}일 (${WEEKDAYS[day.getDay()]})`;
+    const name = { '-1': '어제', 0: '오늘', 1: '내일', 2: '모레' }[diff];
+    dayTitle.innerHTML = '';
+    dayTitle.append(name ? `${name} 일정` : date);
+    if (name) {
+      const small = document.createElement('small');
+      small.textContent = date;
+      dayTitle.append(' ', small);
+    }
+    todayButton.hidden = diff === 0;
+    dayTitle.closest('.day').classList.toggle('other-day', diff !== 0);
+  }
+  function moveDay(days) {
+    viewKey = days === 0 ? toDateKey(new Date()) : toDateKey(addDays(fromKeys(viewKey), days));
+    renderDayTitle();
+    eventList.classList.add('loading');
+    refreshEvents();
+  }
+  app.querySelector('.day-head').addEventListener('click', (e) => {
+    const nav = e.target.closest('[data-move]');
+    if (nav) moveDay(Number(nav.dataset.move));
+  });
+  todayButton.addEventListener('click', () => moveDay(0));
+  renderDayTitle();
 
   // 입력하는 동안 어떻게 저장될지 미리 보여 줍니다
   function showPreview() {
@@ -156,7 +222,8 @@ function renderPanel() {
   function renderEvents() {
     eventList.innerHTML = '';
     if (todayEvents.length === 0) {
-      eventList.innerHTML = '<li class="empty">오늘 일정이 없습니다.</li>';
+      const empty = viewKey === toDateKey(new Date()) ? '오늘 일정이 없습니다.' : '이 날은 일정이 없습니다.';
+      eventList.innerHTML = `<li class="empty">${empty}</li>`;
       return;
     }
     const now = Date.now();
@@ -194,11 +261,14 @@ function renderPanel() {
     }
   }
 
+  let loadToken = 0; // 날짜를 빠르게 넘길 때 늦게 온 응답은 버립니다
   async function refreshEvents() {
-    const from = new Date();
-    from.setHours(0, 0, 0, 0);
+    const key = viewKey;
+    const token = ++loadToken;
+    const from = fromKeys(key);
     const to = addDays(from, 1);
     const [events, todos] = await Promise.all([listEventsBetween(from, to), listTodos()]);
+    if (token !== loadToken) return;
     // 오늘 몇 교시에 하기로 정한 할 일도 일정처럼 함께 보여 줍니다
     const scheduledTodos = todos
       .filter((t) => !t.done && t.scheduled_start && new Date(t.scheduled_start) < to && new Date(t.scheduled_end) > from)
@@ -214,6 +284,8 @@ function renderPanel() {
       if (a.all_day !== b.all_day) return a.all_day ? -1 : 1;
       return new Date(a.start_at) - new Date(b.start_at);
     });
+    eventList.classList.remove('loading');
+    adder.setDay(key, todayEvents);
     renderEvents();
   }
 
@@ -241,7 +313,9 @@ function renderPanel() {
   ticker = setInterval(() => {
     updateTitle();
     if (toDateKey(new Date()) !== shownDay) {
+      if (viewKey === shownDay) viewKey = toDateKey(new Date()); // 오늘을 보고 있었으면 새 오늘로 따라갑니다
       shownDay = toDateKey(new Date());
+      renderDayTitle();
       refreshAll();
     } else {
       renderEvents();
@@ -249,7 +323,7 @@ function renderPanel() {
   }, 60000);
   // Alt+S로 패널을 열면 클릭하지 않아도 바로 쓸 수 있게 입력 칸에 커서를 둡니다
   const focusInput = () => {
-    if (document.activeElement?.closest?.('#todo-list, .due-popup, .memo, .diary')) return; // 할 일 목록·마감일 팝업·메모장·일기를 쓰는 중이면 그대로 둡니다
+    if (document.activeElement?.closest?.('#todo-list, .due-popup, .memo, .diary, .day')) return; // 할 일 목록·마감일 팝업·메모장·일기를 쓰는 중이면 그대로 둡니다
     window.focus();
     form.text.focus();
   };

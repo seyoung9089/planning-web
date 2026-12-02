@@ -4,7 +4,7 @@ import { PERIODS, periodRange, findPeriodIndexes, busyByPeriod } from './timetab
 
 // 할 일 아래 시계 버튼을 누르면 뜨는 패널:
 // 맨 위에서 요일을 고르고, 그날 교시가 세로로 쭉 나옵니다.
-// 이미 일정이 있는 교시는 회색으로 막고 옆에 일정 이름을, 지난 교시는 취소선을 긋습니다.
+// 이미 일정이 있는 교시는 회색 칸에 일정 이름을 보여 주지만 막지는 않습니다(겹쳐서 넣을 수 있음). 지난 교시만 취소선을 긋고 막습니다.
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 const dialog = document.createElement('dialog');
@@ -117,11 +117,11 @@ async function selectDay(key) {
 
   const now = new Date();
   const past = PERIODS.map((p) => fromKeys(key, p.end) <= now);
-  blocked = PERIODS.map((p, i) => busy[i].length > 0 || past[i]);
+  blocked = past; // 일정이 있어도 고를 수 있게, 지난 교시만 막습니다
   if (selection && blocked.slice(selection[0], selection[1] + 1).some(Boolean)) selection = null;
 
   rowsEl.innerHTML = PERIODS.map((p, i) => {
-    return `<li><button type="button" class="row${past[i] ? ' past' : ''}" data-index="${i}" ${blocked[i] ? 'disabled' : ''}>
+    return `<li><button type="button" class="row${past[i] ? ' past' : ''}${busy[i].length ? ' busy' : ''}" data-index="${i}" ${blocked[i] ? 'disabled' : ''}>
       <span class="name">${p.label}</span>
       <span class="time">${p.start}</span>
       <span class="what"></span>
