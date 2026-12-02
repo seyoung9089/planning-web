@@ -28,3 +28,17 @@ test('종일 일정은 무시하고, 일정이 하나 이하면 빈 시간이 �
   assert.deepEqual(findGaps([ev([0, 0], [0, 0], { all_day: true }), ev([9, 0], [10, 0])]), []);
   assert.deepEqual(findGaps([]), []);
 });
+
+test('겹치는 일정끼리 묶습니다', async () => {
+  const { groupOverlaps } = await import('../src/shared/freeTime.js');
+  const ev = (title, s, e, all_day = false) => ({ title, start_at: `2026-12-02T${s}:00`, end_at: `2026-12-02T${e}:00`, all_day });
+  const groups = groupOverlaps([
+    ev('사이트 미팅', '13:10', '14:45'),
+    ev('수학', '09:05', '09:50'),
+    ev('이든 알바', '13:10', '14:45'),
+    ev('저녁', '14:30', '15:00'),
+    ev('영어', '15:00', '16:00'),
+    ev('생일', '00:00', '23:59', true),
+  ]);
+  assert.deepEqual(groups.map((g) => g.map((x) => x.title)), [['생일'], ['수학'], ['사이트 미팅', '이든 알바', '저녁'], ['영어']]);
+});
