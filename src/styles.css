@@ -328,3 +328,7 @@ button.icon-btn:hover { background: var(--hover); color: var(--text); }
 .fc .fc-daygrid-event.ev .ev-place { display: none; }
 /* 시간표 등록 창: 색 자동으로 나누기 */
 .q-colors h3 .auto-colors { float: right; padding: 2px 10px; font-size: 12px; font-weight: 400; }
+/* 짧은 업데이트 안내: 3단계만 크게 */
+.update-dialog { width: min(440px, calc(100vw - 32px)); }
+.update-dialog h2 { margin: 0 0 14px; }
+.update-dialog ol { font-size: 15px; gap: 12px; }

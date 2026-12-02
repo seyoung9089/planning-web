@@ -7,11 +7,17 @@ import { renderAuthForm, renderNewPasswordForm, createTodoList } from './shared/
 import { createCalendar } from './calendar.js';
 import { createMiniCalendar } from './miniCalendar.js';
 import { fromKeys } from './shared/dates.js';
-import { openInstallGuide } from './installGuide.js';
+import { openInstallGuide, openUpdateGuide } from './installGuide.js';
 import { openQuarterDialog } from './quarterDialog.js';
 import { attachShortcuts, openShortcutHelp } from './shortcuts.js';
 import { setupInstallBanner } from './installBanner.js';
 import { syncSessionToExtension } from './extensionSync.js';
+
+// 확장 패널의 「새 버전이 있어요」 띠를 누르면 ?install=1로 들어옵니다. 로그인 여부와 상관없이 짧은 업데이트 안내(3단계)를 엽니다
+if (new URLSearchParams(location.search).get('install') === '1') {
+  history.replaceState(null, '', location.pathname);
+  openUpdateGuide();
+}
 
 const app = document.getElementById('app');
 let unsubscribe = null;
@@ -245,12 +251,6 @@ onAuthChange(function render(session, event) {
       app.querySelector('.todo-add input[name="title"]').focus();
     },
   });
-
-  // 확장 패널의 「새 버전이 있어요」 배너를 누르면 ?install=1로 들어와 설치 안내 창을 엽니다
-  if (new URLSearchParams(location.search).get('install') === '1') {
-    history.replaceState(null, '', location.pathname);
-    openInstallGuide();
-  }
 
   todoList.refresh();
   unsubscribe = subscribeChanges(() => {
