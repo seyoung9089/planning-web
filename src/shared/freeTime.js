@@ -14,3 +14,33 @@ export function findGaps(items, minMinutes = 10) {
   }
   return gaps;
 }
+
+// 시간이 겹치는 일정끼리 묶습니다 (A가 B와, B가 C와 겹치면 A·B·C 한 묶음).
+// 종일 일정은 각자 한 묶음. 시작 순서대로 [[일정, …], …]를 돌려줍니다
+export function groupOverlaps(items) {
+  const groups = [];
+  let current = null;
+  let currentEnd = 0;
+  const sorted = [...items].sort((a, b) => {
+    if (a.all_day !== b.all_day) return a.all_day ? -1 : 1;
+    return new Date(a.start_at) - new Date(b.start_at);
+  });
+  for (const it of sorted) {
+    if (it.all_day) {
+      groups.push([it]);
+      current = null;
+      continue;
+    }
+    const start = new Date(it.start_at).getTime();
+    const end = new Date(it.end_at).getTime();
+    if (current && start < currentEnd) {
+      current.push(it);
+      currentEnd = Math.max(currentEnd, end);
+    } else {
+      current = [it];
+      currentEnd = end;
+      groups.push(current);
+    }
+  }
+  return groups;
+}

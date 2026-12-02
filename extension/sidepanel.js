@@ -9,7 +9,7 @@ import { parseQuick, parseNote } from '../src/shared/quickParse.js';
 import { previewOf, EMPTY_HINT } from '../src/shared/preview.js';
 import { createNotePad } from './notepad.js';
 import { createEventAdder } from './eventAdder.js';
-import { findGaps } from '../src/shared/freeTime.js';
+import { findGaps, groupOverlaps } from '../src/shared/freeTime.js';
 import { toDateKey, addDays, fromKeys } from '../src/shared/dates.js';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -227,12 +227,13 @@ function renderPanel() {
       return;
     }
     const now = Date.now();
-    // 일정 사이 빈 시간(10분 이상)은 시간만 적힌 빈 칸으로 끼워 넣습니다
+    // 시간이 겹치는 일정은 한 줄에 옆으로 나란히, 일정 사이 빈 시간(10분 이상)은 시간만 적힌 빈 칸으로 끼워 넣습니다
     const rows = [
-      ...todayEvents.map((ev) => ({ ev, allDay: ev.all_day, start: new Date(ev.start_at) })),
+      ...groupOverlaps(todayEvents).map((group) => ({ group, allDay: group[0].all_day, start: new Date(group[0].start_at) })),
       ...findGaps(todayEvents).map((gap) => ({ gap, allDay: false, start: gap.start })),
     ].sort((a, b) => (a.allDay !== b.allDay ? (a.allDay ? -1 : 1) : a.start - b.start));
-    for (const { ev, gap } of rows) {
+    const timeText = (ev) => (ev.all_day ? '종일' : `${hm(new Date(ev.start_at))}–${hm(new Date(ev.end_at))}`);
+    for (const { group, gap } of rows) {
       if (gap) {
         const li = document.createElement('li');
         li.className = 'gap';
@@ -241,24 +242,58 @@ function renderPanel() {
         eventList.append(li);
         continue;
       }
-      const li = document.createElement('li');
-      // 수업 시간표는 지나간 것도 흐리게 하지 않습니다
-      li.classList.toggle('past', new Date(ev.end_at).getTime() < now && !isTimetable(ev));
-      li.classList.toggle('todo', ev.kind === 'todo');
-      li.style.setProperty('--ev', ev.color || '#2383e2');
-      li.innerHTML = '<span class="time"></span><span class="title"></span>';
-      const start = new Date(ev.start_at);
-      const end = new Date(ev.end_at);
-      li.querySelector('.time').textContent = ev.all_day ? '종일' : `${hm(start)}–${hm(end)}`;
-      li.querySelector('.title').textContent = ev.kind === 'todo' ? `○ ${ev.title} · ${periodLabel(start, end)}` : ev.title;
-      if (ev.location) {
-        const where = document.createElement('span');
-        where.className = 'ev-place';
-        where.textContent = ev.location;
-        li.querySelector('.title').after(where);
+      if (group.length === 1) {
+        const li = eventCell(group[0], now, 'li');
+        li.prepend(timeSpan(timeText(group[0])));
+        eventList.append(li);
+        continue;
       }
+      // 겹치는 묶음: 시간이 모두 같으면 왼쪽에 시간 한 번, 다르면 칸마다 시간을 위에 작게
+      const li = document.createElement('li');
+      li.className = 'overlap';
+      const sameTime = group.every((ev) => timeText(ev) === timeText(group[0]));
+      if (sameTime) li.append(timeSpan(timeText(group[0])));
+      const cells = document.createElement('div');
+      cells.className = 'cells';
+      cells.style.setProperty('--n', group.length);
+      for (const ev of group) {
+        const cell = eventCell(ev, now, 'div');
+        cell.classList.add('cell');
+        if (!sameTime) cell.prepend(timeSpan(timeText(ev)));
+        cells.append(cell);
+      }
+      li.append(cells);
       eventList.append(li);
     }
+  }
+
+  function timeSpan(text) {
+    const span = document.createElement('span');
+    span.className = 'time';
+    span.textContent = text;
+    return span;
+  }
+
+  // 일정 하나의 칸(색·제목·장소). 시간 글자는 부르는 쪽에서 붙입니다
+  function eventCell(ev, now, tag) {
+    const el = document.createElement(tag);
+    // 수업 시간표는 지나간 것도 흐리게 하지 않습니다
+    el.classList.toggle('past', new Date(ev.end_at).getTime() < now && !isTimetable(ev));
+    el.classList.toggle('todo', ev.kind === 'todo');
+    el.style.setProperty('--ev', ev.color || '#2383e2');
+    const title = document.createElement('span');
+    title.className = 'title';
+    const start = new Date(ev.start_at);
+    const end = new Date(ev.end_at);
+    title.textContent = ev.kind === 'todo' ? `○ ${ev.title} · ${periodLabel(start, end)}` : ev.title;
+    el.append(title);
+    if (ev.location) {
+      const where = document.createElement('span');
+      where.className = 'ev-place';
+      where.textContent = ev.location;
+      el.append(where);
+    }
+    return el;
   }
 
   let loadToken = 0; // 날짜를 빠르게 넘길 때 늦게 온 응답은 버립니다
