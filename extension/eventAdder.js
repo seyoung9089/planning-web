@@ -31,7 +31,7 @@ export function createEventAdder(container, { onSaved }) {
 
   periodsEl.innerHTML = PERIODS.map(
     (p, i) => `<li><button type="button" data-index="${i}">
-      <span class="p-name">${p.label}</span><span class="p-time">${p.start}</span><span class="p-busy"></span>
+      <span class="p-name">${p.label}</span><span class="p-time">${p.start}–${p.end}</span><span class="p-busy"></span>
     </button></li>`,
   ).join('');
 
